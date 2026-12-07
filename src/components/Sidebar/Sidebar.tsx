@@ -1,22 +1,29 @@
-import type { ReactNode } from 'react'
+import type { ComponentType } from 'react'
 import { useAtomValue, useSetAtom } from 'jotai'
 import { NavLink } from 'react-router'
 import Drawer from '@mui/material/Drawer'
 import IconButton from '@mui/material/IconButton'
 import Tooltip from '@mui/material/Tooltip'
+import type { SvgIconProps } from '@mui/material/SvgIcon'
 import AssignmentOutlinedIcon from '@mui/icons-material/AssignmentOutlined'
-import DateRangeOutlinedIcon from '@mui/icons-material/DateRangeOutlined'
 import DescriptionOutlinedIcon from '@mui/icons-material/DescriptionOutlined'
 import Inventory2OutlinedIcon from '@mui/icons-material/Inventory2Outlined'
 import LogoutIcon from '@mui/icons-material/Logout'
-import {
-  openServiceOrderModalAtom,
-  openSignOutDialogAtom,
-  userEmailAtom,
-} from '../../store'
+import PaymentsOutlinedIcon from '@mui/icons-material/PaymentsOutlined'
+import ReceiptLongOutlinedIcon from '@mui/icons-material/ReceiptLongOutlined'
+import { openSignOutDialogAtom, userEmailAtom } from '../../store'
 import Brand from '../Brand/Brand'
 
 export const SIDEBAR_WIDTH = 248
+
+/** Uma entrada por página do sistema, na ordem do fluxo da oficina. */
+const NAV_ITEMS: { to: string; label: string; icon: ComponentType<SvgIconProps> }[] = [
+  { to: '/atendimentos', label: 'Atendimentos', icon: AssignmentOutlinedIcon },
+  { to: '/contas-a-receber', label: 'Contas a receber', icon: PaymentsOutlinedIcon },
+  { to: '/contas-a-pagar', label: 'Contas a pagar', icon: ReceiptLongOutlinedIcon },
+  { to: '/orcamentos', label: 'Orçamentos', icon: DescriptionOutlinedIcon },
+  { to: '/produtos', label: 'Produtos', icon: Inventory2OutlinedIcon },
+]
 
 type SidebarProps = {
   /** Gaveta do mobile aberta? No desktop a sidebar fica sempre visível. */
@@ -29,38 +36,19 @@ const navItemClass =
 const navIdleClass = 'text-content-muted hover:bg-canvas hover:text-content'
 const navActiveClass = 'bg-light-red text-spider-red'
 
-type NavButtonProps = {
-  icon: ReactNode
-  label: string
-  onClick: () => void
-}
-
-/** Item que abre uma modal (Orçamento, Ordem de serviço): visual de link, comportamento de botão. */
-function NavButton({ icon, label, onClick }: NavButtonProps) {
-  return (
-    <button type="button" onClick={onClick} className={`${navItemClass} ${navIdleClass}`}>
-      {icon}
-      {label}
-    </button>
-  )
-}
-
 /**
  * Menu lateral global. Desktop (md+): coluna fixa à esquerda, com a marca no
  * topo e o usuário no rodapé. Mobile: gaveta aberta pelo botão do Header.
- *
- * "Atendimentos" e "Produtos" são rotas; "Ordem de serviço" e "Sair" só
- * abrem as modais globais via atoms.
+ * Cada item continua ativo nas sub-rotas (ex.: /atendimentos/12).
  */
 function Sidebar({ mobileOpen, onMobileClose }: SidebarProps) {
-  const openServiceOrder = useSetAtom(openServiceOrderModalAtom)
   const openSignOut = useSetAtom(openSignOutDialogAtom)
   const email = useAtomValue(userEmailAtom)
 
-  /** No mobile a gaveta fecha antes de abrir a modal, para não ficar por trás dela. */
-  function select(action: () => void) {
+  function signOut() {
+    // No mobile a gaveta fecha antes de abrir a modal, para não ficar por trás dela.
     onMobileClose()
-    action()
+    openSignOut()
   }
 
   const content = (
@@ -73,42 +61,19 @@ function Sidebar({ mobileOpen, onMobileClose }: SidebarProps) {
         <span className="px-3 pb-1.5 text-[11px] font-semibold tracking-[0.08em] text-content-subtle uppercase">
           Menu
         </span>
-        <NavLink
-          to="/"
-          end
-          onClick={onMobileClose}
-          className={({ isActive }) =>
-            `${navItemClass} ${isActive ? navActiveClass : navIdleClass}`
-          }
-        >
-          <AssignmentOutlinedIcon sx={{ fontSize: 20 }} aria-hidden="true" />
-          Atendimentos
-        </NavLink>
-        <NavLink
-          to="/produtos"
-          onClick={onMobileClose}
-          className={({ isActive }) =>
-            `${navItemClass} ${isActive ? navActiveClass : navIdleClass}`
-          }
-        >
-          <Inventory2OutlinedIcon sx={{ fontSize: 20 }} aria-hidden="true" />
-          Produtos
-        </NavLink>
-        <NavLink
-          to="/servicos-por-periodo"
-          onClick={onMobileClose}
-          className={({ isActive }) =>
-            `${navItemClass} ${isActive ? navActiveClass : navIdleClass}`
-          }
-        >
-          <DateRangeOutlinedIcon sx={{ fontSize: 20 }} aria-hidden="true" />
-          Serviços por período
-        </NavLink>
-        <NavButton
-          icon={<DescriptionOutlinedIcon sx={{ fontSize: 20 }} aria-hidden="true" />}
-          label="Ordem de serviço"
-          onClick={() => select(openServiceOrder)}
-        />
+        {NAV_ITEMS.map(({ to, label, icon: Icon }) => (
+          <NavLink
+            key={to}
+            to={to}
+            onClick={onMobileClose}
+            className={({ isActive }) =>
+              `${navItemClass} ${isActive ? navActiveClass : navIdleClass}`
+            }
+          >
+            <Icon sx={{ fontSize: 20 }} aria-hidden="true" />
+            {label}
+          </NavLink>
+        ))}
       </nav>
 
       {/* Usuário e Sair no rodapé, longe das ações do dia a dia. */}
@@ -125,7 +90,7 @@ function Sidebar({ mobileOpen, onMobileClose }: SidebarProps) {
         </div>
         <Tooltip title="Sair">
           <IconButton
-            onClick={() => select(openSignOut)}
+            onClick={signOut}
             aria-label="Sair"
             size="small"
             sx={{

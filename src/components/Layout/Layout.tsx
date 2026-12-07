@@ -1,11 +1,6 @@
 import { useState } from 'react'
 import type { ReactNode } from 'react'
-import DeleteOrderDialog from '../DeleteOrderDialog/DeleteOrderDialog'
-import DeleteProductDialog from '../DeleteProductDialog/DeleteProductDialog'
 import Header from '../Header/Header'
-import ModalNewOrder from '../ModalNewOrder/ModalNewOrder'
-import ModalNewProduct from '../ModalNewProduct/ModalNewProduct'
-import ModalServiceOrder from '../ModalServiceOrder/ModalServiceOrder'
 import Sidebar from '../Sidebar/Sidebar'
 import SignOutDialog from '../SignOutDialog/SignOutDialog'
 
@@ -15,9 +10,8 @@ type LayoutProps = {
 
 /**
  * Estrutura comum das telas autenticadas: sidebar à esquerda (gaveta no
- * mobile, com o Header para abri-la), conteúdo sobre o fundo `canvas` e as
- * modais globais (atendimento, produto, ordem de serviço, exclusão e
- * saída), abertas por atoms.
+ * mobile, com o Header para abri-la), conteúdo sobre o fundo `canvas` e a
+ * confirmação de saída. Cada página cuida das próprias modais.
  */
 function Layout({ children }: LayoutProps) {
   const [sidebarOpen, setSidebarOpen] = useState(false)
@@ -32,11 +26,6 @@ function Layout({ children }: LayoutProps) {
           {children}
         </main>
       </div>
-      <ModalNewOrder />
-      <ModalNewProduct />
-      <ModalServiceOrder />
-      <DeleteOrderDialog />
-      <DeleteProductDialog />
       <SignOutDialog />
     </div>
   )

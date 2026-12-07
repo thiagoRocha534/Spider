@@ -6,10 +6,9 @@ import { useMutation } from '@tanstack/react-query'
 import TextField from '@mui/material/TextField'
 import Button from '@mui/material/Button'
 import Alert from '@mui/material/Alert'
-import CircularProgress from '@mui/material/CircularProgress'
-import { DEMO_CREDENTIALS, login } from '../../services/auth'
+import { login } from '../../services/auth'
+import { ApiError } from '../../services/http'
 import { signInAtom } from '../../store'
-import { ApiError } from '../../utils/api'
 import Brand from '../../components/Brand/Brand'
 
 /** Para onde mandar o usuário depois do login quando não veio de outra página. */
@@ -18,16 +17,16 @@ const DEFAULT_REDIRECT = '/'
 const SERVER_ERROR_MESSAGE = 'Não foi possível entrar agora. Tente novamente em instantes.'
 
 /**
- * Mensagem da falha de login. O 429 vem do limite de 10 falhas por minuto; os
- * demais status ganham um texto próprio da tela em vez do genérico da API.
+ * Mensagem da falha de login. O 429 vem do limite de 10 falhas por minuto do
+ * backend; os demais status ganham um texto próprio da tela.
  */
 function loginErrorMessage(error: Error) {
   if (!(error instanceof ApiError)) return SERVER_ERROR_MESSAGE
-  if (error.isNetworkError) return 'Falha de conexão. Verifique sua internet.'
+  if (error.isNetworkError) return error.message
 
   switch (error.status) {
     case 400:
-      return 'Preencha o e-mail e a senha corretamente.'
+      return 'Preencha um e-mail válido e a senha.'
     case 401:
       return 'E-mail ou senha incorretos.'
     case 429:
@@ -37,11 +36,8 @@ function loginErrorMessage(error: Error) {
 }
 
 /**
- * Tela de login. Card centralizado com e-mail, senha e o botão de entrar.
- *
- * O token vai para o `signInAtom`, que persiste a sessão — esta página não
- * fala com o localStorage direto. Mock sem backend: só o usuário de
- * demonstração (DEMO_CREDENTIALS) consegue entrar.
+ * Tela de login (POST /auth/login). Card centralizado com e-mail, senha e o
+ * botão de entrar. O token vai para o `signInAtom`, que guarda a sessão.
  */
 function Login() {
   const [email, setEmail] = useState('')
@@ -77,9 +73,6 @@ function Login() {
         <div className="mb-6">
           <h1 className="text-xl font-semibold tracking-tight">Entrar</h1>
           <p className="mt-1 text-sm text-content-muted">Acesse com seu e-mail e senha.</p>
-          <p className="mt-3 rounded-lg bg-light-red px-3 py-2 text-xs text-spider-red">
-            Demonstração: {DEMO_CREDENTIALS.email} / {DEMO_CREDENTIALS.senha}
-          </p>
         </div>
 
         {/* noValidate: quem valida e escreve as mensagens é o app, não o navegador. */}
@@ -119,10 +112,9 @@ function Login() {
             variant="contained"
             size="large"
             fullWidth
-            disabled={mutation.isPending}
-            startIcon={
-              mutation.isPending ? <CircularProgress size={18} color="inherit" /> : undefined
-            }
+            loading={mutation.isPending}
+            loadingPosition="start"
+            disabled={!email.trim() || !password}
             sx={{ mt: 1 }}
           >
             {mutation.isPending ? 'Entrando...' : 'Entrar'}

@@ -1,22 +1,33 @@
 import { atom } from 'jotai'
-import { atomWithStorage } from 'jotai/utils'
+import { atomWithStorage, createJSONStorage } from 'jotai/utils'
 import { toast } from 'sonner'
-import { onUnauthorized, setAuthToken } from '../utils/api'
+import { onUnauthorized, setAuthToken } from '../services/http'
+import { queryClient } from '../utils/queryClient'
 import { store } from './store'
 
-/** Chave do localStorage. Prefixada para não colidir com outras apps no mesmo host. */
+/** Chave do sessionStorage. Prefixada para não colidir com outras apps no mesmo host. */
 const TOKEN_STORAGE_KEY = 'spider:auth-token'
 
+// A versão mockada guardava um token falso no localStorage; não serve mais para nada.
+try {
+  localStorage.removeItem(TOKEN_STORAGE_KEY)
+} catch {
+  // Navegador sem storage (modo privado restrito): nada a limpar.
+}
+
 /**
- * Token JWT da sessão.
+ * Token JWT da sessão (dura 24h no backend).
  *
- * Fica no localStorage para o login sobreviver a um refresh (o token do backend
- * dura 24h). `getOnInit: true` faz o valor salvo já estar disponível na primeira
- * renderização — sem isso a app piscaria a tela de login antes de se reconhecer.
+ * Fica no sessionStorage, como pede o guia da API: sobrevive a um refresh, mas
+ * some ao fechar a aba. `getOnInit: true` deixa o valor salvo disponível já na
+ * primeira renderização — sem isso a app piscaria a tela de login.
  */
-export const authTokenAtom = atomWithStorage<string | null>(TOKEN_STORAGE_KEY, null, undefined, {
-  getOnInit: true,
-})
+export const authTokenAtom = atomWithStorage<string | null>(
+  TOKEN_STORAGE_KEY,
+  null,
+  createJSONStorage<string | null>(() => sessionStorage),
+  { getOnInit: true },
+)
 
 /** Derivado só-leitura: quem só quer saber "estou logado?" usa este. */
 export const isAuthenticatedAtom = atom((get) => get(authTokenAtom) !== null)
@@ -51,14 +62,14 @@ export const signInAtom = atom(null, (_get, set, token: string) => {
   set(authTokenAtom, token)
 })
 
-/** Encerra a sessão. O atom persistido limpa o localStorage sozinho. */
+/** Encerra a sessão. O atom persistido limpa o sessionStorage sozinho. */
 export const signOutAtom = atom(null, (_get, set) => {
   set(authTokenAtom, null)
 })
 
 /**
- * Logout forçado: o token expirou ou o backend o recusou. Só age se `token` ainda
- * é o da sessão atual, então vários 401 simultâneos geram um único aviso.
+ * Logout forçado: o token expirou ou o backend o recusou (401). Só age se
+ * `token` ainda é o da sessão atual, então vários 401 simultâneos geram um único aviso.
  */
 function expireSession(token: string) {
   if (store.get(authTokenAtom) !== token) return
@@ -67,15 +78,18 @@ function expireSession(token: string) {
 }
 
 /* ------------------------------------------------------------------ */
-/* Compatibilidade com a camada de dados                                */
+/* Integração com o cliente HTTP                                       */
 /* ------------------------------------------------------------------ */
 
 /**
- * Neste mock não há cliente HTTP de verdade; as chamadas abaixo só mantêm a
- * mesma interface que uma API real teria (ver utils/api.ts).
+ * O cliente HTTP vive fora do React; ele recebe o token por aqui sempre que a
+ * sessão muda. Ao sair, o cache de consultas é descartado para a próxima
+ * sessão não ver dados da anterior.
  */
 function syncTokenWithHttpClient() {
-  setAuthToken(store.get(authTokenAtom))
+  const token = store.get(authTokenAtom)
+  setAuthToken(token)
+  if (token === null) queryClient.clear()
 }
 
 syncTokenWithHttpClient()
@@ -92,7 +106,7 @@ let expirationTimer: ReturnType<typeof setTimeout> | undefined
 /**
  * Encerra a sessão no `exp` do JWT, sem esperar a próxima requisição falhar —
  * senão a tela ficaria parada mostrando dados até o usuário clicar em algo.
- * Um token salvo que já expirou (aba reaberta no dia seguinte) cai na hora.
+ * Um token salvo que já expirou cai na hora.
  */
 function scheduleExpiration() {
   clearTimeout(expirationTimer)
