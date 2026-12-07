@@ -1,0 +1,13 @@
+# node_modules do Mac tem binários nativos de outro sistema: o container instala os dele.
+node_modules
+dist
+.git
+.vscode
+.idea
+.claude
+# Arquivos .env locais seriam lidos pelo Vite e embutidos no bundle de produção.
+.env
+.env.*
+!.env.example
+*.log
+.DS_Store

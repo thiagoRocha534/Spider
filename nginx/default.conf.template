@@ -1,0 +1,53 @@
+server {
+    listen 80;
+    server_name _;
+    root /usr/share/nginx/html;
+    index index.html;
+
+    # Fotos de produto: o backend aceita até 100 MB por arquivo e por requisição.
+    client_max_body_size 100m;
+
+    # IP real do usuário quando há um proxy na frente deste container (o da VPS).
+    # O backend limita as tentativas de login pelo ÚLTIMO IP do X-Forwarded-For:
+    # sem isto, esse último IP seria o do proxy, todos os usuários dividiriam o
+    # mesmo limite e alguém errando a senha bloquearia o login de todos por 1 minuto.
+    set_real_ip_from 10.0.0.0/8;
+    set_real_ip_from 172.16.0.0/12;
+    set_real_ip_from 192.168.0.0/16;
+    set_real_ip_from 127.0.0.1;
+    real_ip_header X-Forwarded-For;
+    real_ip_recursive on;
+
+    # O front fala com o backend pelo mesmo domínio: /api/* -> ${API_UPSTREAM}/*
+    # (mesmo papel do proxy do Vite em dev).
+    location /api/ {
+        proxy_pass ${API_UPSTREAM}/;
+        proxy_set_header Host $proxy_host;
+        # Envia o SNI quando o upstream é HTTPS (ex.: https://api.spider.com.br).
+        proxy_ssl_server_name on;
+        # Este backend tem CORS: recusa com 403 todo Origin fora de CORS_ORIGINS, e o
+        # navegador manda Origin até em POST/PUT/DELETE para o mesmo domínio. Aqui a
+        # chamada é sempre do mesmo domínio, então o Origin não é repassado (header
+        # vazio não é enviado): o front funciona em qualquer domínio sem mexer no
+        # .env do backend. Página de outro site continua sem conseguir ler a resposta.
+        proxy_set_header Origin "";
+        proxy_set_header X-Real-IP $remote_addr;
+        proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+        proxy_set_header X-Forwarded-Proto $scheme;
+    }
+
+    # Arquivos com hash gerados pelo Vite podem ficar em cache indefinidamente.
+    location /assets/ {
+        expires 1y;
+        add_header Cache-Control "public, immutable";
+        try_files $uri =404;
+    }
+
+    # Fallback do SPA (BrowserRouter): qualquer rota desconhecida cai no index.html.
+    # no-cache: o navegador sempre confere o index.html, senão um deploy novo
+    # demoraria a chegar (ele aponta para os /assets/ com hash da versão atual).
+    location / {
+        try_files $uri $uri/ /index.html;
+        add_header Cache-Control "no-cache";
+    }
+}

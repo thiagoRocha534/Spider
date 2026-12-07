@@ -10,10 +10,13 @@
  *   devolve no formato `{timestamp, status, erro, mensagem, caminho, campos?}`.
  */
 
-const DEFAULT_BASE_URL = 'http://localhost:8081'
-
-/** Base da API. Em produção, defina VITE_API_URL (ex.: https://api.spider.com.br). */
-export const API_BASE_URL = (import.meta.env.VITE_API_URL || DEFAULT_BASE_URL).replace(/\/+$/, '')
+/**
+ * Base da API. Sem VITE_API_URL, "/api" no mesmo domínio: o proxy do Vite (dev)
+ * e o nginx do container (produção) repassam para o backend.
+ * `||` e não `??`: no build Docker a variável chega como string vazia quando o
+ * --build-arg não é informado, e aí o front precisa cair em "/api".
+ */
+export const API_BASE_URL = (import.meta.env.VITE_API_URL || '/api').replace(/\/+$/, '')
 
 /** Erro de validação de um campo, como o backend devolve em `campos`. */
 export type FieldError = { campo: string; mensagem: string }
@@ -67,7 +70,10 @@ const STATUS_MESSAGES: Record<number, string> = {
   413: 'Arquivo excede o tamanho máximo permitido.',
   415: 'Formato de envio não suportado.',
   429: 'Muitas tentativas. Aguarde alguns instantes e tente novamente.',
-  502: 'Serviço externo indisponível no momento.',
+  // Sem corpo JSON, 502/503/504 vêm do proxy (Vite ou nginx): o backend está fora do ar.
+  502: 'Servidor indisponível no momento. Tente novamente em instantes.',
+  503: 'Servidor indisponível no momento. Tente novamente em instantes.',
+  504: 'O servidor demorou para responder. Tente novamente em instantes.',
 }
 
 /* ------------------------------------------------------------------ */
