@@ -1,10 +1,15 @@
 import { useAtomValue } from 'jotai'
 import { Navigate, Route, Routes } from 'react-router'
 import App from '../App'
+import AtendimentoFormPage from '../pages/Atendimentos/AtendimentoFormPage'
+import AtendimentosPage from '../pages/Atendimentos/AtendimentosPage'
+import ContasPagarPage from '../pages/ContasPagar/ContasPagarPage'
+import ContasReceberPage from '../pages/ContasReceber/ContasReceberPage'
 import Login from '../pages/Login/Login'
-import Orders from '../pages/Orders/Orders'
-import Products from '../pages/Products/Products'
-import ServicesReport from '../pages/ServicesReport/ServicesReport'
+import OrcamentoFormPage from '../pages/Orcamentos/OrcamentoFormPage'
+import OrcamentoPreviewPage from '../pages/Orcamentos/OrcamentoPreviewPage'
+import OrcamentosPage from '../pages/Orcamentos/OrcamentosPage'
+import ProdutosPage from '../pages/Produtos/ProdutosPage'
 import RequireAuth from './RequireAuth'
 import { isAuthenticatedAtom } from '../store'
 
@@ -12,8 +17,8 @@ import { isAuthenticatedAtom } from '../store'
  * Mapa de rotas da aplicação.
  *
  * `/login` é a única rota pública. Todo o resto fica abaixo do RequireAuth,
- * com o App como casca (Layout) das páginas: Atendimentos (índice), Produtos
- * e o relatório de Serviços por período.
+ * com o App como casca (Layout). Uma página por área: Atendimentos (OS),
+ * Contas a receber, Contas a pagar, Orçamentos e Produtos.
  */
 function AppRoutes() {
   const isAuthenticated = useAtomValue(isAuthenticatedAtom)
@@ -25,14 +30,26 @@ function AppRoutes() {
 
       <Route element={<RequireAuth />}>
         <Route element={<App />}>
-          <Route index element={<Orders />} />
-          <Route path="produtos" element={<Products />} />
-          <Route path="servicos-por-periodo" element={<ServicesReport />} />
+          <Route index element={<Navigate to="/atendimentos" replace />} />
+
+          <Route path="atendimentos" element={<AtendimentosPage />} />
+          {/* ?orcamento=ID preenche a OS a partir de um orçamento. */}
+          <Route path="atendimentos/novo" element={<AtendimentoFormPage />} />
+          <Route path="atendimentos/:id" element={<AtendimentoFormPage />} />
+
+          <Route path="contas-a-receber" element={<ContasReceberPage />} />
+          <Route path="contas-a-pagar" element={<ContasPagarPage />} />
+
+          <Route path="orcamentos" element={<OrcamentosPage />} />
+          <Route path="orcamentos/novo" element={<OrcamentoFormPage />} />
+          <Route path="orcamentos/:id" element={<OrcamentoPreviewPage />} />
+          <Route path="orcamentos/:id/editar" element={<OrcamentoFormPage />} />
+
+          <Route path="produtos" element={<ProdutosPage />} />
         </Route>
       </Route>
 
-      {/* Qualquer URL desconhecida volta para a raiz, que por sua vez decide
-          entre o app e o login conforme a sessão. */}
+      {/* Qualquer URL desconhecida volta para a raiz, que decide entre o app e o login. */}
       <Route path="*" element={<Navigate to="/" replace />} />
     </Routes>
   )

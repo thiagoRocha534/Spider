@@ -40,21 +40,9 @@ export function maskCpf(digits: string) {
     .replace(/\.(\d{3})(\d{1,2})$/, '.$1-$2')
 }
 
-/**
- * Chassi (VIN): 17 letras e números, em maiúsculas. I, O e Q não existem em
- * chassi justamente para não confundir com 1 e 0, então são descartadas.
- */
-export function normalizeChassis(value: string) {
-  return value
-    .replace(/[^a-zA-Z0-9]/g, '')
-    .toUpperCase()
-    .replace(/[IOQ]/g, '')
-    .slice(0, 17)
-}
-
-/** Ano do veículo: "2017" ou fabricação/modelo "20172018" -> "2017/2018". */
-export function maskVehicleYear(digits: string) {
-  return digits.length > 4 ? `${digits.slice(0, 4)}/${digits.slice(4)}` : digits
+/** "01001000" -> "01001-000". */
+export function maskCep(digits: string) {
+  return digits.length > 5 ? `${digits.slice(0, 5)}-${digits.slice(5)}` : digits
 }
 
 /**
@@ -63,4 +51,12 @@ export function maskVehicleYear(digits: string) {
  */
 export function maskCurrency(cents: string) {
   return cents ? currencyFormatter.format(Number(cents) / 100) : ''
+}
+
+/**
+ * Texto digitado num campo de moeda -> centavos em texto. `Number()` tira os
+ * zeros à esquerda: apagar até "R$ 0,00" esvazia o campo.
+ */
+export function parseCentsInput(value: string) {
+  return String(Number(onlyDigits(value).slice(0, 11)) || '')
 }
