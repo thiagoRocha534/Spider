@@ -10,6 +10,7 @@ import PhotoLibraryOutlinedIcon from '@mui/icons-material/PhotoLibraryOutlined'
 import SellOutlinedIcon from '@mui/icons-material/SellOutlined'
 import FormSection from '../../components/FormSection/FormSection'
 import MoneyField from '../../components/MoneyField/MoneyField'
+import { usePermissions } from '../../hooks/usePermissions'
 import { useServerErrors } from '../../hooks/useServerErrors'
 import {
   createProduto,
@@ -81,6 +82,10 @@ async function saveProduto(produto: Produto | undefined, values: Values) {
     : []
   const apagarFotos = removidas.length > 0 && values.fotos.length === 0
   const nomesOcupados = apagarFotos ? [] : (produto?.fotos.map((foto) => foto.nome) ?? [])
+  // Na edição, o estoque só vai se foi alterado: reenviar o valor carregado
+  // desfaria baixas que alguma OS fez enquanto o formulário estava aberto.
+  const estoqueAlterado =
+    !produto || values.quantidadeAtual !== String(stockOf(produto.quantidadeAtual))
 
   const input: SaveProdutoInput = {
     dados: {
@@ -89,7 +94,7 @@ async function saveProduto(produto: Produto | undefined, values: Values) {
       fornecedor: values.fornecedor.trim() || null,
       marca: values.marca.trim() || null,
       valorAVista: Number(values.valorAVista || 0) / 100,
-      quantidadeAtual: Number(values.quantidadeAtual || 0),
+      ...(estoqueAlterado ? { quantidadeAtual: Number(values.quantidadeAtual || 0) } : {}),
     },
     novasFotos: uniqueFileNames(values.novasFotos, nomesOcupados),
     fotosMantidas: values.fotos.map((foto) => foto.nome),
@@ -118,6 +123,10 @@ function ProdutoForm({ produto, onClose }: ProdutoFormProps) {
   const [values, setValues] = useState(() => initialValues(produto))
   const [submitted, setSubmitted] = useState(false)
   const server = useServerErrors()
+  const { can } = usePermissions()
+  // Cadastrar já inclui definir preço e estoque; na edição, cada um tem permissão própria.
+  const precoBloqueado = isEdit && !can('ALTERAR_PRECO_PRODUTO')
+  const estoqueBloqueado = isEdit && !can('ALTERAR_ESTOQUE_PRODUTO')
 
   const clientErrors = validate(values)
   const errors: Errors = { ...(submitted ? clientErrors : {}), ...server.fields }
@@ -213,8 +222,13 @@ function ProdutoForm({ produto, onClose }: ProdutoFormProps) {
               cents={values.valorAVista}
               onChange={(cents) => setField('valorAVista', cents)}
               error={errors.valorAVista}
+              helperText={
+                precoBloqueado
+                  ? 'Sem permissão para alterar o preço. Fale com o master.'
+                  : undefined
+              }
               required
-              disabled={disabled}
+              disabled={disabled || precoBloqueado}
               className="sm:col-span-3"
             />
             <TextField
@@ -224,10 +238,15 @@ function ProdutoForm({ produto, onClose }: ProdutoFormProps) {
                 setField('quantidadeAtual', onlyDigits(event.target.value).slice(0, 6))
               }
               error={!!errors.quantidadeAtual}
-              helperText={errors.quantidadeAtual ?? 'As OS baixam o estoque automaticamente.'}
+              helperText={
+                errors.quantidadeAtual ??
+                (estoqueBloqueado
+                  ? 'Sem permissão para ajustar o estoque. As OS continuam dando baixa.'
+                  : 'As OS baixam o estoque automaticamente.')
+              }
               placeholder="0"
               required
-              disabled={disabled}
+              disabled={disabled || estoqueBloqueado}
               slotProps={{ htmlInput: { inputMode: 'numeric' } }}
               className="sm:col-span-3"
             />

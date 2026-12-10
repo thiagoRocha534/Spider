@@ -9,20 +9,29 @@ import AssignmentOutlinedIcon from '@mui/icons-material/AssignmentOutlined'
 import DescriptionOutlinedIcon from '@mui/icons-material/DescriptionOutlined'
 import Inventory2OutlinedIcon from '@mui/icons-material/Inventory2Outlined'
 import LogoutIcon from '@mui/icons-material/Logout'
+import ManageAccountsOutlinedIcon from '@mui/icons-material/ManageAccountsOutlined'
 import PaymentsOutlinedIcon from '@mui/icons-material/PaymentsOutlined'
 import ReceiptLongOutlinedIcon from '@mui/icons-material/ReceiptLongOutlined'
+import { usePermissions } from '../../hooks/usePermissions'
 import { openSignOutDialogAtom, userEmailAtom } from '../../store'
 import Brand from '../Brand/Brand'
 
 export const SIDEBAR_WIDTH = 248
 
+type NavItem = { to: string; label: string; icon: ComponentType<SvgIconProps> }
+
 /** Uma entrada por página do sistema, na ordem do fluxo da oficina. */
-const NAV_ITEMS: { to: string; label: string; icon: ComponentType<SvgIconProps> }[] = [
+const NAV_ITEMS: NavItem[] = [
   { to: '/atendimentos', label: 'Atendimentos', icon: AssignmentOutlinedIcon },
   { to: '/contas-a-receber', label: 'Contas a receber', icon: PaymentsOutlinedIcon },
   { to: '/contas-a-pagar', label: 'Contas a pagar', icon: ReceiptLongOutlinedIcon },
   { to: '/orcamentos', label: 'Orçamentos', icon: DescriptionOutlinedIcon },
   { to: '/produtos', label: 'Produtos', icon: Inventory2OutlinedIcon },
+]
+
+/** Gestão de usuários e permissões: só o master vê. */
+const MASTER_NAV_ITEMS: NavItem[] = [
+  { to: '/usuarios', label: 'Usuários', icon: ManageAccountsOutlinedIcon },
 ]
 
 type SidebarProps = {
@@ -44,6 +53,8 @@ const navActiveClass = 'bg-light-red text-spider-red'
 function Sidebar({ mobileOpen, onMobileClose }: SidebarProps) {
   const openSignOut = useSetAtom(openSignOutDialogAtom)
   const email = useAtomValue(userEmailAtom)
+  const { usuario, isMaster } = usePermissions()
+  const navItems = isMaster ? [...NAV_ITEMS, ...MASTER_NAV_ITEMS] : NAV_ITEMS
 
   function signOut() {
     // No mobile a gaveta fecha antes de abrir a modal, para não ficar por trás dela.
@@ -61,7 +72,7 @@ function Sidebar({ mobileOpen, onMobileClose }: SidebarProps) {
         <span className="px-3 pb-1.5 text-[11px] font-semibold tracking-[0.08em] text-content-subtle uppercase">
           Menu
         </span>
-        {NAV_ITEMS.map(({ to, label, icon: Icon }) => (
+        {navItems.map(({ to, label, icon: Icon }) => (
           <NavLink
             key={to}
             to={to}
@@ -86,7 +97,9 @@ function Sidebar({ mobileOpen, onMobileClose }: SidebarProps) {
         </div>
         <div className="flex min-w-0 flex-1 flex-col leading-tight">
           <span className="truncate text-[13px] font-semibold">{email ?? 'Usuário'}</span>
-          <span className="text-xs text-content-muted">Conectado</span>
+          <span className="text-xs text-content-muted">
+            {usuario ? (isMaster ? 'Master' : 'Usuário comum') : 'Conectado'}
+          </span>
         </div>
         <Tooltip title="Sair">
           <IconButton

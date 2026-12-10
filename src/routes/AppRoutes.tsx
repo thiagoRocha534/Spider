@@ -10,7 +10,9 @@ import OrcamentoFormPage from '../pages/Orcamentos/OrcamentoFormPage'
 import OrcamentoPreviewPage from '../pages/Orcamentos/OrcamentoPreviewPage'
 import OrcamentosPage from '../pages/Orcamentos/OrcamentosPage'
 import ProdutosPage from '../pages/Produtos/ProdutosPage'
+import UsuariosPage from '../pages/Usuarios/UsuariosPage'
 import RequireAuth from './RequireAuth'
+import RequireMaster from './RequireMaster'
 import { isAuthenticatedAtom } from '../store'
 
 /**
@@ -18,7 +20,7 @@ import { isAuthenticatedAtom } from '../store'
  *
  * `/login` é a única rota pública. Todo o resto fica abaixo do RequireAuth,
  * com o App como casca (Layout). Uma página por área: Atendimentos (OS),
- * Contas a receber, Contas a pagar, Orçamentos e Produtos.
+ * Contas a receber, Contas a pagar, Orçamentos e Produtos; Usuários só para o master.
  */
 function AppRoutes() {
   const isAuthenticated = useAtomValue(isAuthenticatedAtom)
@@ -46,6 +48,11 @@ function AppRoutes() {
           <Route path="orcamentos/:id/editar" element={<OrcamentoFormPage />} />
 
           <Route path="produtos" element={<ProdutosPage />} />
+
+          {/* Só o master: o comum que digitar a URL volta para a raiz. */}
+          <Route element={<RequireMaster />}>
+            <Route path="usuarios" element={<UsuariosPage />} />
+          </Route>
         </Route>
       </Route>
 

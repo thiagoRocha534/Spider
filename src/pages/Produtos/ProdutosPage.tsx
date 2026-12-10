@@ -23,6 +23,7 @@ import SideDrawer from '../../components/SideDrawer/SideDrawer'
 import { StockBadge } from '../../components/StatusBadge/StatusBadge'
 import { useDialogTarget } from '../../hooks/useDialogTarget'
 import { useDrawerTarget } from '../../hooks/useDrawerTarget'
+import { usePermissions } from '../../hooks/usePermissions'
 import { deleteProduto, getProduto, listProdutos, produtoKeys } from '../../services/produtos'
 import type { Produto } from '../../services/produtos'
 import { produtosFiltersAtom } from '../../store'
@@ -38,7 +39,8 @@ function produtoName(produto: Produto) {
 
 type ColumnActions = {
   onEdit: (row: Produto) => void
-  onDelete: (row: Produto) => void
+  /** Ausente quando o usuário não pode excluir: o botão nem aparece. */
+  onDelete?: (row: Produto) => void
 }
 
 function produtoColumns({ onEdit, onDelete }: ColumnActions): GridColDef<Produto>[] {
@@ -100,12 +102,14 @@ function produtoColumns({ onEdit, onDelete }: ColumnActions): GridColDef<Produto
             icon={<EditOutlinedIcon fontSize="small" />}
             onClick={() => onEdit(row)}
           />
-          <ActionIcon
-            label="Excluir produto"
-            icon={<DeleteOutlineRoundedIcon fontSize="small" />}
-            tone="danger"
-            onClick={() => onDelete(row)}
-          />
+          {onDelete && (
+            <ActionIcon
+              label="Excluir produto"
+              icon={<DeleteOutlineRoundedIcon fontSize="small" />}
+              tone="danger"
+              onClick={() => onDelete(row)}
+            />
+          )}
         </div>
       ),
     },
@@ -162,6 +166,9 @@ function ProdutosPage() {
   const [filters, setFilters] = useAtom(produtosFiltersAtom)
   const drawer = useDrawerTarget<Produto>()
   const deleteDialog = useDialogTarget<Produto>()
+  const { can } = usePermissions()
+  const podeCadastrar = can('CADASTRAR_PRODUTO')
+  const podeExcluir = can('EXCLUIR_PRODUTO')
 
   const params = { busca: filters.busca, page: filters.page, size: PAGE_SIZE }
 
@@ -192,21 +199,26 @@ function ProdutosPage() {
         title="Produtos"
         description="Catálogo e estoque da loja. Clique em um produto para editar."
         actions={
-          <Button
-            variant="contained"
-            size="large"
-            startIcon={<AddRoundedIcon />}
-            onClick={drawer.openNew}
-          >
-            Novo produto
-          </Button>
+          podeCadastrar && (
+            <Button
+              variant="contained"
+              size="large"
+              startIcon={<AddRoundedIcon />}
+              onClick={drawer.openNew}
+            >
+              Novo produto
+            </Button>
+          )
         }
       />
 
       <DataTable
         ariaLabel="Lista de produtos"
         rows={query.data?.content ?? []}
-        columns={produtoColumns({ onEdit: drawer.openEdit, onDelete: deleteDialog.show })}
+        columns={produtoColumns({
+          onEdit: drawer.openEdit,
+          onDelete: podeExcluir ? deleteDialog.show : undefined,
+        })}
         totalElements={query.data?.totalElements ?? 0}
         totalPages={query.data?.totalPages ?? 0}
         page={filters.page}
@@ -243,11 +255,17 @@ function ProdutosPage() {
             <EmptyState
               icon={<Inventory2OutlinedIcon />}
               title="Nenhum produto ainda"
-              description="Cadastre o primeiro produto para usá-lo em OS e orçamentos."
+              description={
+                podeCadastrar
+                  ? 'Cadastre o primeiro produto para usá-lo em OS e orçamentos.'
+                  : 'Os produtos cadastrados pelo master aparecem aqui.'
+              }
               action={
-                <Button variant="outlined" onClick={drawer.openNew}>
-                  Novo produto
-                </Button>
+                podeCadastrar && (
+                  <Button variant="outlined" onClick={drawer.openNew}>
+                    Novo produto
+                  </Button>
+                )
               }
             />
           )
@@ -256,12 +274,14 @@ function ProdutosPage() {
           <MobileCard
             onClick={() => drawer.openEdit(row)}
             actions={
-              <ActionIcon
-                label="Excluir produto"
-                icon={<DeleteOutlineRoundedIcon fontSize="small" />}
-                tone="danger"
-                onClick={() => deleteDialog.show(row)}
-              />
+              podeExcluir && (
+                <ActionIcon
+                  label="Excluir produto"
+                  icon={<DeleteOutlineRoundedIcon fontSize="small" />}
+                  tone="danger"
+                  onClick={() => deleteDialog.show(row)}
+                />
+              )
             }
           >
             <div className="flex items-center gap-3">
