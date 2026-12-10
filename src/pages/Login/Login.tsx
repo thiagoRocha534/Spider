@@ -2,11 +2,11 @@ import { useState } from 'react'
 import type { FormEvent } from 'react'
 import { useSetAtom } from 'jotai'
 import { useNavigate, useLocation } from 'react-router'
-import { useMutation } from '@tanstack/react-query'
+import { useMutation, useQueryClient } from '@tanstack/react-query'
 import TextField from '@mui/material/TextField'
 import Button from '@mui/material/Button'
 import Alert from '@mui/material/Alert'
-import { login } from '../../services/auth'
+import { authKeys, login } from '../../services/auth'
 import { ApiError } from '../../services/http'
 import { signInAtom } from '../../store'
 import Brand from '../../components/Brand/Brand'
@@ -44,6 +44,7 @@ function Login() {
   const [password, setPassword] = useState('')
 
   const signIn = useSetAtom(signInAtom)
+  const queryClient = useQueryClient()
   const navigate = useNavigate()
   const location = useLocation()
 
@@ -54,6 +55,8 @@ function Login() {
     mutationFn: login,
     onSuccess: (data) => {
       signIn(data.token)
+      // O login já traz perfil e permissões: a primeira tela abre sem esperar o /auth/me.
+      queryClient.setQueryData(authKeys.me, data.usuario)
       // `replace` tira o /login do histórico: o botão voltar não retorna para cá.
       navigate(from, { replace: true })
     },

@@ -29,7 +29,12 @@ export type ProdutoDados = {
   fornecedor: string | null
   marca: string | null
   valorAVista: number
-  quantidadeAtual: number
+  /**
+   * Obrigatório no cadastro. Na edição, ausente mantém o estoque salvo: só vai
+   * quando a pessoa mexeu no campo, para não desfazer baixas feitas por OS
+   * enquanto o formulário estava aberto.
+   */
+  quantidadeAtual?: number
 }
 
 export type SaveProdutoInput = {

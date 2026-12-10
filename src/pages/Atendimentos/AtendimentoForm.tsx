@@ -31,6 +31,7 @@ import { useProductsInfo } from '../../components/ServiceForm/useProductsInfo'
 import { documentFromAtendimento } from '../../components/ServiceDocument/serviceDocument'
 import { PaymentStatusBadge } from '../../components/StatusBadge/StatusBadge'
 import { formatNumero } from '../../constants/labels'
+import { usePermissions } from '../../hooks/usePermissions'
 import { usePrintDocument } from '../../hooks/usePrintDocument'
 import { useServerErrors } from '../../hooks/useServerErrors'
 import {
@@ -100,6 +101,10 @@ function AtendimentoForm({ atendimento, orcamento, avisos, onSaved }: Atendiment
   const [confirmDelete, setConfirmDelete] = useState(false)
   const server = useServerErrors()
   const { print, pendingKey } = usePrintDocument()
+  const { can } = usePermissions()
+  // Sem permissão o campo fica travado no valor gravado: editar e quitar a OS
+  // continuam livres, desde que o desconto não mude.
+  const descontoBloqueado = !can('APLICAR_DESCONTO')
 
   const produtos = useProductsInfo(values.itens.map((row) => row.produtoId))
   const produtosTotal = productsTotal(values.itens, produtos)
@@ -410,8 +415,14 @@ function AtendimentoForm({ atendimento, orcamento, avisos, onSaved }: Atendiment
             cents={values.desconto}
             onChange={(cents) => setField('desconto', cents)}
             error={fieldError('desconto')}
-            helperText={limit > 0 ? `Até ${formatCents(limit)}.` : undefined}
-            disabled={disabled}
+            helperText={
+              descontoBloqueado
+                ? 'Sem permissão para dar desconto. Fale com o master.'
+                : limit > 0
+                  ? `Até ${formatCents(limit)}.`
+                  : undefined
+            }
+            disabled={disabled || descontoBloqueado}
             className="sm:col-span-3"
           />
         </FormSection>
