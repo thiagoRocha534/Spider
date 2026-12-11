@@ -6,13 +6,10 @@ import FormControlLabel from '@mui/material/FormControlLabel'
 import Switch from '@mui/material/Switch'
 import GroupOutlinedIcon from '@mui/icons-material/GroupOutlined'
 import PersonAddAlt1OutlinedIcon from '@mui/icons-material/PersonAddAlt1Outlined'
-import VerifiedUserOutlinedIcon from '@mui/icons-material/VerifiedUserOutlined'
 import EmptyState from '../../components/EmptyState/EmptyState'
 import PageHeader from '../../components/PageHeader/PageHeader'
 import SideDrawer from '../../components/SideDrawer/SideDrawer'
-import { Badge } from '../../components/StatusBadge/StatusBadge'
 import { useDrawerTarget } from '../../hooks/useDrawerTarget'
-import { usePermissions } from '../../hooks/usePermissions'
 import type { Permissao, UsuarioDetalhe } from '../../services/auth'
 import {
   listPermissoes,
@@ -42,16 +39,14 @@ type Toggle = {
 type UsuarioCardProps = {
   usuario: UsuarioDetalhe
   catalogo: PermissaoInfo[]
-  isSelf: boolean
 }
 
 /**
- * Card de um usuário. No comum, uma chave por permissão: cada clique já salva
+ * Card de um usuário comum: uma chave por permissão. Cada clique já salva
  * (PUT com o conjunto inteiro) e vale na próxima ação dele, sem novo login.
  */
-function UsuarioCard({ usuario, catalogo, isSelf }: UsuarioCardProps) {
+function UsuarioCard({ usuario, catalogo }: UsuarioCardProps) {
   const queryClient = useQueryClient()
-  const isMaster = usuario.perfil === 'MASTER'
   const nome = usuarioName(usuario)
   const titleId = `usuario-${usuario.id}-nome`
 
@@ -98,55 +93,46 @@ function UsuarioCard({ usuario, catalogo, isSelf }: UsuarioCardProps) {
         <div className="flex min-w-0 flex-1 flex-col gap-0.5">
           <h2 id={titleId} className="truncate text-base font-semibold tracking-tight">
             {nome}
-            {isSelf && <span className="font-normal text-content-muted"> (você)</span>}
           </h2>
           <span className="truncate text-[13px] text-content-muted">{usuario.email}</span>
         </div>
-        <Badge tone={isMaster ? 'red' : 'slate'}>{isMaster ? 'Master' : 'Comum'}</Badge>
       </div>
 
-      {isMaster ? (
-        <p className="flex items-center gap-2 rounded-xl bg-surface-subtle px-4 py-3 text-sm text-content-muted">
-          <VerifiedUserOutlinedIcon fontSize="small" aria-hidden="true" />
-          Tem todas as permissões. O master não pode ser limitado.
-        </p>
-      ) : (
-        <div className="flex flex-col">
-          <span className="mb-1 text-[13px] text-content-muted">
-            {liberadas} de {catalogo.length} permissões liberadas
-          </span>
-          <ul className="divide-y divide-line">
-            {catalogo.map((permissao) => (
-              <li key={permissao.codigo}>
-                <FormControlLabel
-                  labelPlacement="start"
-                  label={permissao.descricao}
-                  control={
-                    <Switch
-                      checked={permissoes.includes(permissao.codigo)}
-                      onChange={(_event, checked) => toggle(permissao, checked)}
-                      disabled={save.isPending}
-                    />
-                  }
-                  sx={{ m: 0, py: 0.75, width: '100%', justifyContent: 'space-between', gap: 2 }}
-                />
-              </li>
-            ))}
-          </ul>
-        </div>
-      )}
+      <div className="flex flex-col">
+        <span className="mb-1 text-[13px] text-content-muted">
+          {liberadas} de {catalogo.length} permissões liberadas
+        </span>
+        <ul className="divide-y divide-line">
+          {catalogo.map((permissao) => (
+            <li key={permissao.codigo}>
+              <FormControlLabel
+                labelPlacement="start"
+                label={permissao.descricao}
+                control={
+                  <Switch
+                    checked={permissoes.includes(permissao.codigo)}
+                    onChange={(_event, checked) => toggle(permissao, checked)}
+                    disabled={save.isPending}
+                  />
+                }
+                sx={{ m: 0, py: 0.75, width: '100%', justifyContent: 'space-between', gap: 2 }}
+              />
+            </li>
+          ))}
+        </ul>
+      </div>
     </section>
   )
 }
 
 /**
- * Usuários (só master): quem usa o sistema e o que o comum pode fazer além do
- * dia a dia. A rota é protegida pelo RequireMaster e a API responde 403 para
- * qualquer outro perfil.
+ * Usuários (só master): os usuários comuns e o que cada um pode fazer além do
+ * dia a dia. Os masters não aparecem: são definidos direto no banco e já têm
+ * todas as permissões. A rota é protegida pelo RequireMaster e a API responde
+ * 403 para qualquer outro perfil.
  */
 function UsuariosPage() {
   const drawer = useDrawerTarget<never>()
-  const { usuario: atual } = usePermissions()
 
   const usuarios = useQuery({
     queryKey: usuarioKeys.list,
@@ -172,35 +158,29 @@ function UsuariosPage() {
 
   let content
   if (lista && permissoes) {
+    // A API devolve todos; a tela mostra só os comuns.
     const comuns = lista.filter((usuario) => usuario.perfil === 'COMUM')
-    content = (
-      <>
+    content =
+      comuns.length > 0 ? (
         <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
-          {lista.map((usuario) => (
-            <UsuarioCard
-              key={usuario.id}
-              usuario={usuario}
-              catalogo={permissoes}
-              isSelf={usuario.id === atual?.id}
-            />
+          {comuns.map((usuario) => (
+            <UsuarioCard key={usuario.id} usuario={usuario} catalogo={permissoes} />
           ))}
         </div>
-        {comuns.length === 0 && (
-          <div className="rounded-2xl border border-line bg-surface">
-            <EmptyState
-              icon={<GroupOutlinedIcon />}
-              title="Nenhum usuário comum ainda"
-              description="Cadastre quem vai usar o sistema no dia a dia e escolha o que cada um pode fazer."
-              action={
-                <Button variant="outlined" onClick={drawer.openNew}>
-                  Novo usuário
-                </Button>
-              }
-            />
-          </div>
-        )}
-      </>
-    )
+      ) : (
+        <div className="rounded-2xl border border-line bg-surface">
+          <EmptyState
+            icon={<GroupOutlinedIcon />}
+            title="Nenhum usuário comum ainda"
+            description="Cadastre quem vai usar o sistema no dia a dia e escolha o que cada um pode fazer."
+            action={
+              <Button variant="outlined" onClick={drawer.openNew}>
+                Novo usuário
+              </Button>
+            }
+          />
+        </div>
+      )
   } else if (error) {
     content = (
       <div className="rounded-2xl border border-line bg-surface">
