@@ -5,11 +5,8 @@ import CircularProgress from '@mui/material/CircularProgress'
 import FormControlLabel from '@mui/material/FormControlLabel'
 import Switch from '@mui/material/Switch'
 import GroupOutlinedIcon from '@mui/icons-material/GroupOutlined'
-import PersonAddAlt1OutlinedIcon from '@mui/icons-material/PersonAddAlt1Outlined'
 import EmptyState from '../../components/EmptyState/EmptyState'
 import PageHeader from '../../components/PageHeader/PageHeader'
-import SideDrawer from '../../components/SideDrawer/SideDrawer'
-import { useDrawerTarget } from '../../hooks/useDrawerTarget'
 import type { Permissao, UsuarioDetalhe } from '../../services/auth'
 import {
   listPermissoes,
@@ -19,7 +16,6 @@ import {
 } from '../../services/usuarios'
 import type { PermissaoInfo } from '../../services/usuarios'
 import { errorMessage, notifyError } from '../../utils/errors'
-import UsuarioForm from './UsuarioForm'
 
 function usuarioName(usuario: UsuarioDetalhe) {
   return usuario.nome?.trim() || usuario.email
@@ -126,14 +122,12 @@ function UsuarioCard({ usuario, catalogo }: UsuarioCardProps) {
 }
 
 /**
- * Usuários (só master): os usuários comuns e o que cada um pode fazer além do
- * dia a dia. Os masters não aparecem: são definidos direto no banco e já têm
- * todas as permissões. A rota é protegida pelo RequireMaster e a API responde
- * 403 para qualquer outro perfil.
+ * Usuários (só master): lista os usuários comuns e o que cada um pode fazer
+ * além do dia a dia. Não cadastra ninguém. Os masters não aparecem: são
+ * definidos direto no banco e já têm todas as permissões. A rota é protegida
+ * pelo RequireMaster e a API responde 403 para qualquer outro perfil.
  */
 function UsuariosPage() {
-  const drawer = useDrawerTarget<never>()
-
   const usuarios = useQuery({
     queryKey: usuarioKeys.list,
     queryFn: ({ signal }) => listUsuarios(signal),
@@ -172,12 +166,7 @@ function UsuariosPage() {
           <EmptyState
             icon={<GroupOutlinedIcon />}
             title="Nenhum usuário comum ainda"
-            description="Cadastre quem vai usar o sistema no dia a dia e escolha o que cada um pode fazer."
-            action={
-              <Button variant="outlined" onClick={drawer.openNew}>
-                Novo usuário
-              </Button>
-            }
+            description="Os usuários comuns cadastrados aparecem aqui para você liberar o que cada um pode fazer."
           />
         </div>
       )
@@ -213,33 +202,10 @@ function UsuariosPage() {
     <>
       <PageHeader
         title="Usuários"
-        description="Cadastre quem usa o sistema e escolha o que cada usuário comum pode fazer com produtos, estoque e descontos."
-        actions={
-          <Button
-            variant="contained"
-            size="large"
-            startIcon={<PersonAddAlt1OutlinedIcon />}
-            onClick={drawer.openNew}
-            disabled={!catalogo.data}
-          >
-            Novo usuário
-          </Button>
-        }
+        description="Escolha o que cada usuário comum pode fazer com produtos, estoque e descontos."
       />
 
       {content}
-
-      <SideDrawer
-        open={drawer.open}
-        onClose={drawer.close}
-        titleId="usuario-drawer-title"
-        title="Novo usuário"
-        subtitle="O usuário entra como comum. As permissões podem ser mudadas depois."
-      >
-        {catalogo.data && (
-          <UsuarioForm key={drawer.session} catalogo={catalogo.data} onClose={drawer.close} />
-        )}
-      </SideDrawer>
     </>
   )
 }
